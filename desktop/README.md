@@ -45,6 +45,13 @@ to `~/.local/share/dms-shell-custom`, then apply every `dms-patches/*.patch` wit
 against arbitrary future versions. The agent delta is checked against its recorded
 base, and must follow the matching baseline patches. No reload is performed here.
 
+The media visualizer uses `bin/dms-player-spectrum` (install it executable under
+`~/.local/bin`) with Python 3, Cava, `parec`, `pactl`, and `busctl`. It monitors only
+the selected MPRIS application's sink input; missing or ambiguous streams stay
+silent. Playback routing is unchanged. Opening lyrics fetches providers through
+the standalone adapter using the selected player's own track metadata, without
+requiring the Kopuz app or its library database.
+
 Other prerequisites used by the captured setup include Hyprland with Lua support,
 Quickshell/DMS, hyprpaper, hyprlock, swayidle, Ghostty, wtype, jq, Python/Pillow,
 playerctl, ffmpeg, wl-clipboard, grim/slurp, KDE Connect/Polkit and Dialect Flatpak.

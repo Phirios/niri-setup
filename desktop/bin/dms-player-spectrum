@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Feed Cava only the selected MPRIS application's sink input. Never mix desktop audio."""
+import json
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+ZERO = "0;0;0;0;0;0;"
+
+
+def command_json(*args):
+    return json.loads(subprocess.check_output(args, timeout=2, stderr=subprocess.DEVNULL))
+
+
+def normalized(value):
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def names(value):
+    return {normalized(value), normalized(value.removesuffix(".desktop").split(".")[-1])} - {"", "player", "music"}
+
+
+def related_pid(candidate, owner):
+    """Include child audio engines, but never infer ownership from unrelated PIDs."""
+    for _ in range(20):
+        if candidate == owner:
+            return True
+        if candidate <= 1:
+            break
+        try:
+            candidate = int(Path(f"/proc/{candidate}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return False
+
+
+def select_stream(streams, owner, app_names):
+    matches = []
+    for stream in streams:
+        if stream.get("corked") or stream.get("mute"):
+            continue
+        props = stream.get("properties", {})
+        pid = int(props.get("application.process.id", "0"))
+        score = 100 if owner and related_pid(pid, owner) else 0
+        # Native PipeWire clients may omit PIDs (for example Sufle/mpv).
+        labels = set()
+        for key in ("application.id", "application.name", "application.process.binary"):
+            labels.update(names(props.get(key, "")))
+        if labels & app_names:
+            score = max(score, 50)
+        if score:
+            matches.append((score, stream))
+    if not matches:
+        return None
+    best = max(score for score, _ in matches)
+    candidates = [stream for score, stream in matches if score == best]
+    # Ambiguous ownership stays silent rather than displaying another stream.
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def stop(process):
+    if process is None:
+        return
+    if process.poll() is None:
+        process.terminate()
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def main():
+    if len(sys.argv) != 4 or not sys.argv[1]:
+        return
+    bus, identity, desktop = sys.argv[1:]
+    app_names = names(identity) | names(desktop)
+    capture = cava = None
+    current = None
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+    with tempfile.TemporaryDirectory(prefix="dms-player-spectrum-") as directory:
+        config = Path(directory) / "cava.conf"
+        config.write_text("""[general]
+framerate=60
+bars=6
+autosens=1
+sensitivity=100
+sleep_timer=3
+lower_cutoff_freq=50
+higher_cutoff_freq=12000
+[input]
+method=fifo
+source=/dev/stdin
+sample_rate=44100
+sample_bits=16
+channels=2
+[output]
+method=raw
+raw_target=/dev/stdout
+data_format=ascii
+ascii_max_range=100
+channels=mono
+mono_option=average
+[smoothing]
+noise_reduction=35
+integral=90
+gravity=95
+ignore=2
+monstercat=1.5
+""")
+        try:
+            while True:
+                selected = None
+                try:
+                    reply = subprocess.check_output([
+                        "busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                        "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", bus,
+                    ], timeout=2, stderr=subprocess.DEVNULL)
+                    owner = int(reply.split()[1])
+                    stream = select_stream(command_json("pactl", "-f", "json", "list", "sink-inputs"), owner, app_names)
+                    if stream:
+                        sinks = command_json("pactl", "-f", "json", "list", "sinks")
+                        monitor = next(s["monitor_source"] for s in sinks if s["index"] == stream["sink"])
+                        selected = (stream["index"], monitor)
+                except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
+                    pass
+                if selected != current or (cava and cava.poll() is not None) or (capture and capture.poll() is not None):
+                    stop(cava)
+                    stop(capture)
+                    cava = capture = None
+                    current = selected
+                    print(ZERO, flush=True)
+                    if selected:
+                        index, monitor = selected
+                        capture = subprocess.Popen([
+                            "parec", f"--monitor-stream={index}", f"--device={monitor}",
+                            "--raw", "--format=s16le", "--rate=44100", "--channels=2",
+                            "--latency-msec=40", "--client-name=dms-player-spectrum",
+                            "--property=media.role=Monitor",
+                        ], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                        cava = subprocess.Popen(["cava", "-p", str(config)], stdin=capture.stdout, stderr=subprocess.DEVNULL)
+                        capture.stdout.close()
+                if not selected:
+                    print(ZERO, flush=True)
+                time.sleep(0.75)
+        finally:
+            stop(cava)
+            stop(capture)
+
+
+if __name__ == "__main__":
+    main()

@@ -62,7 +62,7 @@
 +}
 --- /dev/null
 +++ b/Modules/DankDash/MediaLyricsPanel.qml
-@@ -0,0 +1,407 @@
+@@ -0,0 +1,420 @@
 +import QtQuick
 +import Quickshell.Io
 +import qs.Common
@@ -100,8 +100,12 @@
 +        onTriggered: root.position = root.clockPosition + Math.min(0.25, Math.max(0, (Date.now() - root.clockAt) / 1000))
 +    }
 +    readonly property bool hasOppositeTurn: lines.some(line => line.opposite_turn)
++    readonly property bool fetchingEnabled: enabledLyrics && visible && player.live
++    readonly property string trackTitle: player.activePlayer?.trackTitle || ""
++    readonly property string trackArtist: player.activePlayer?.trackArtist || ""
++    readonly property string trackAlbum: player.activePlayer?.trackAlbum || ""
 +    readonly property string trackPath: player.activePlayer?.metadata?.["xesam:url"] || ""
-+    readonly property string trackKey: JSON.stringify([MprisController.stableTitle, MprisController.stableArtist, MprisController.stableAlbum, Math.round(player.stableLength), trackPath, SettingsData.mediaLyricsMusixmatchEnabled])
++    readonly property string trackKey: JSON.stringify([player.activePlayer?.dbusName || "", trackTitle, trackArtist, trackAlbum, Math.round(player.stableLength), trackPath, SettingsData.mediaLyricsMusixmatchEnabled])
 +    readonly property int currentLine: {
 +        if (status !== "synced") return -1;
 +        let current = -1;
@@ -228,14 +232,14 @@
 +        onTriggered: root.player.activePlayer?.positionChanged()
 +    }
 +    function fetchLyrics() {
-+        if (!enabledLyrics || !player.live || process.running || loadedKey === trackKey) return;
-+        if (!MprisController.stableTitle || !MprisController.stableArtist) {
++        if (!fetchingEnabled || process.running || (loadedKey === trackKey && !refreshRequest)) return;
++        if (!trackTitle || !trackArtist) {
 +            status = "no_info";
 +            return;
 +        }
 +        requestKey = trackKey;
 +        status = "loading";
-+        process.command = ["/home/phirios/.local/bin/dms-kopuz-lyrics", MprisController.stableTitle, MprisController.stableArtist, MprisController.stableAlbum || "", String(player.stableLength || 0), trackPath, refreshRequest ? "--refresh" : "", SettingsData.mediaLyricsMusixmatchEnabled ? "--musixmatch" : ""];
++        process.command = ["/home/phirios/.local/bin/dms-kopuz-lyrics", trackTitle, trackArtist, trackAlbum, String(player.stableLength || 0), trackPath, refreshRequest ? "--refresh" : "", SettingsData.mediaLyricsMusixmatchEnabled ? "--musixmatch" : ""];
 +        refreshRequest = false;
 +        process.running = true;
 +    }
@@ -251,7 +255,15 @@
 +        loadedKey = "";
 +        debounce.restart();
 +    }
-+    onEnabledLyricsChanged: if (enabledLyrics) { resumeFollowing(); debounce.restart(); }
++    // Opening lyrics is an explicit source lookup, independent of Kopuz's state.
++    onFetchingEnabledChanged: {
++        if (fetchingEnabled) {
++            loadedKey = "";
++            refreshRequest = true;
++            resumeFollowing();
++            debounce.restart();
++        }
++    }
 +    onVisibleChanged: if (visible) resumeFollowing()
 +    onStatusChanged: if (status === "synced") centerTimer.restart()
 +    Component.onCompleted: { syncClock(); if (enabledLyrics) debounce.restart(); }
@@ -277,11 +289,11 @@
 +                    root.lines = result.lines || [];
 +                    root.wordTimed = !!result.word_timed;
 +                    root.status = result.status || "error";
++                    console.info("[HoverLyrics] providers", root.status, root.lines.length, "lines", root.wordTimed ? "word timing" : "line timing", "Musixmatch:", !!result.musixmatch_enabled);
 +                } catch (_) {
 +                    root.status = "error";
 +                }
 +                root.loadedKey = root.requestKey;
-+                console.info("[HoverLyrics] Kopuz", root.status, root.lines.length, "lines", root.wordTimed ? "word timing" : "line timing", "Musixmatch:", !!result.musixmatch_enabled);
 +            }
 +        }
 +        onExited: debounce.restart()
@@ -456,10 +468,11 @@
 +        }
 +    }
 +    StyledText {
++        visible: root.status === "synced" || root.status === "plain"
 +        anchors.bottom: parent.bottom
 +        anchors.bottomMargin: 7
 +        anchors.horizontalCenter: parent.horizontalCenter
-+        text: !root.autoFollow ? I18n.tr("Follow lyrics") : "Kopuz · " + (root.status === "plain" ? I18n.tr("Unsynced lyrics") : root.wordTimed ? I18n.tr("Word synced") : I18n.tr("Line synced"))
++        text: !root.autoFollow ? I18n.tr("Follow lyrics") : (root.status === "plain" ? I18n.tr("Unsynced lyrics") : root.wordTimed ? I18n.tr("Word synced") : I18n.tr("Line synced"))
 +        font.pixelSize: Theme.fontSizeSmall
 +        color: root.autoFollow ? Theme.surfaceTextSecondary : root.player.accent
 +        MouseArea {
@@ -779,28 +792,70 @@
  
 --- a/Services/CavaService.qml
 +++ b/Services/CavaService.qml
-@@ -35,10 +35,10 @@
-         running: root.cavaAvailable && root.refCount > 0
-         command: ["sh", "-c", `cat <<'CAVACONF' > ${root._confPath}
- [general]
+@@ -3,3 +3,2 @@
+
+-import QtCore
+ import QtQuick
+@@ -15,3 +14,2 @@
+     property bool cavaAvailable: false
+-    readonly property string _confPath: `${Paths.strip(StandardPaths.writableLocation(StandardPaths.TempLocation))}/dms-cava-${Date.now()}-${Math.floor(Math.random() * 1000000)}.conf`
+
+@@ -20,3 +18,3 @@
+
+-        command: ["sh", "-c", "command -v cava"]
++        command: ["sh", "-c", "command -v cava >/dev/null && command -v parec >/dev/null && command -v pactl >/dev/null && command -v busctl >/dev/null && test -x \"$HOME/.local/bin/dms-player-spectrum\""]
+         running: false
+@@ -31,2 +29,8 @@
+
++    Timer {
++        id: restartCapture
++        interval: 0
++        onTriggered: cavaProcess.running = Qt.binding(() => root.cavaAvailable && root.refCount > 0 && !!MprisController.activePlayer?.isPlaying)
++    }
++
+     Process {
+@@ -34,28 +38,15 @@
+
+-        running: root.cavaAvailable && root.refCount > 0
+-        command: ["sh", "-c", `cat <<'CAVACONF' > ${root._confPath}
+-[general]
 -framerate=25
-+framerate=60
- bars=6
+-bars=6
 -autosens=0
 -sensitivity=30
-+autosens=1
-+sensitivity=100
- sleep_timer=3
- lower_cutoff_freq=50
- higher_cutoff_freq=12000
-@@ -47,6 +47,7 @@
- method=raw
- raw_target=/dev/stdout
- data_format=ascii
-+ascii_max_range=100
- channels=mono
- mono_option=average
- 
+-sleep_timer=3
+-lower_cutoff_freq=50
+-higher_cutoff_freq=12000
+-
+-[output]
+-method=raw
+-raw_target=/dev/stdout
+-data_format=ascii
+-channels=mono
+-mono_option=average
+-
+-[smoothing]
+-noise_reduction=35
+-integral=90
+-gravity=95
+-ignore=2
+-monstercat=1.5
+-CAVACONF
+-exec cava -p ${root._confPath} < /dev/null`]
++        running: root.cavaAvailable && root.refCount > 0 && !!MprisController.activePlayer?.isPlaying
++        command: [Quickshell.env("HOME") + "/.local/bin/dms-player-spectrum",
++            MprisController.activePlayer?.dbusName || "",
++            MprisController.activePlayer?.identity || "",
++            MprisController.activePlayer?.desktopEntry || ""]
++        onCommandChanged: {
++            // Restart capture when the selected application changes.
++            root.values = Array(6).fill(0);
++            if (running) {
++                running = false;
++                restartCapture.restart();
++            }
++        }
+
 --- a/Services/MediaAccentService.qml
 +++ b/Services/MediaAccentService.qml
 @@ -10,6 +10,8 @@

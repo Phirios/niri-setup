@@ -535,7 +535,7 @@
     {
       "source": ".local/share/dms-shell-custom/Modules/DankDash/MediaLyricsPanel.qml",
       "patch_group": "dms-media",
-      "sha256": "0f397d47eee808f49358050ecae10f9cd1c124808bcc14bf0e9a2575bbc2edc9"
+      "sha256": "0b0037469b03a09f5cf4dd95ac2123f1133dd73333dfb456b62a3a9af0590de2"
     },
     {
       "source": ".local/share/dms-shell-custom/Modules/DankDash/MediaPlayerDashChrome.qml",
@@ -645,7 +645,7 @@
     {
       "source": ".local/share/dms-shell-custom/Services/CavaService.qml",
       "patch_group": "dms-media",
-      "sha256": "ac9edb560dafc10164b183b82981b64623c4cb656884e9f1eb38f85aabb99436"
+      "sha256": "9f43732e10365af2386ba18240852fa33e172a8962ecaa2197ddf4d3f662347f"
     },
     {
       "source": ".local/share/dms-shell-custom/Services/IdleService.qml",
@@ -778,6 +778,11 @@
     {
       "destination": "desktop/config/environment.d/60-qt-theme.conf",
       "sha256": "b8834a43f3783a7944f15ac14d478dc45259eda2c81a6b3d2517162d9e49ec8a"
+    },
+    {
+      "source": ".local/bin/dms-player-spectrum",
+      "destination": "desktop/bin/dms-player-spectrum",
+      "sha256": "226065ece67899482dd08f845cb9bc887991a027b61a6e87c143c9f05084bfec"
     }
   ],
   "kopuz_source_commit": "8d2f9626e20f9d34dcf81e9e40dd16fc354dc774"
