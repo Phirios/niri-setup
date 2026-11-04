@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -u
+
+username=${USER:-$(id -un)}
+display_name=$(getent passwd "$username" 2>/dev/null | awk -F: '{ sub(/,.*/, "", $5); print $5; exit }')
+printf '%s\n' "${display_name:-$username}"

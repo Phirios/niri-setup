@@ -366,7 +366,7 @@
 +
 +    FontLoader {
 +        id: rubikTrial
-+        source: "file:///home/phirios/.local/share/fonts/RubikNew/Rubik-Variable.ttf"
++        source: "file://" + Quickshell.env("HOME") + "/.local/share/fonts/RubikNew/Rubik-Variable.ttf"
 +    }
  
      component ClockDigitText: StyledText {
@@ -763,7 +763,7 @@
 +                        anchors.margins: root.hyprlandCustomLayout ? 5 : 0
 +                        imageSource: {
 +                            if (root.hyprlandCustomLayout)
-+                                return root.encodeFileUrl("/home/phirios/Pictures/profile.png");
++                                return root.encodeFileUrl(Quickshell.env("HOME") + "/Pictures/profile.png");
 +                            if (PortalService.profileImage === "")
 +                                return "";
 +                            if (PortalService.profileImage.startsWith("/"))
@@ -1241,7 +1241,7 @@
 +            anchors.bottom: parent.bottom
 +            anchors.leftMargin: 42
 +            anchors.bottomMargin: 42
-+            text: "phirios"
++            text: UserInfoService.username || Quickshell.env("USER") || "User"
 +            font.pixelSize: 30
 +            font.family: root.hyprLockFontFamily
 +            renderType: Text.NativeRendering
