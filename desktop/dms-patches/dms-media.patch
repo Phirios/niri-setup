@@ -489,11 +489,11 @@
      id: root
  
      required property var player
-+    property bool showLyrics: true
++    property bool showLyrics: CacheData.mediaLyricsOpen
  
      property alias volumeButton: volumeButton
      property alias playerSelectorButton: playerSelectorButton
-@@ -54,10 +55,18 @@
+@@ -54,11 +55,19 @@
                      width: Math.min(parent.width * 0.8, parent.height * 0.9)
                      height: width
                      anchors.centerIn: parent
@@ -502,20 +502,23 @@
                      artUrl: TrackArtService.resolvedArtUrl
                      accentColor: MediaAccentService.accent
                      showAnimation: SettingsData.audioVisualizerEnabled
-+                }
+                 }
 +                MediaLyricsPanel {
 +                    anchors.fill: parent
 +                    anchors.margins: 8
 +                    player: root.player
 +                    enabledLyrics: root.showLyrics
 +                    visible: root.showLyrics
-                 }
++                }
              }
  
-@@ -361,6 +370,36 @@
+             // Song Info and Controls Section
+@@ -359,6 +368,37 @@
+             }
+         }
      }
- 
-     Rectangle {
++
++    Rectangle {
 +        width: 40
 +        height: 40
 +        radius: 20
@@ -541,14 +544,13 @@
 +                player.hideDropdowns();
 +                player.resetDropdownStates();
 +                root.showLyrics = !root.showLyrics;
++                CacheData.set("mediaLyricsOpen", root.showLyrics);
 +            }
 +        }
 +    }
-+
-+    Rectangle {
+ 
+     Rectangle {
          id: playerSelectorButton
-         width: 40
-         height: 40
 --- a/Modules/DankDash/MediaPlayerIslandChrome.qml
 +++ b/Modules/DankDash/MediaPlayerIslandChrome.qml
 @@ -18,7 +18,7 @@
@@ -556,7 +558,7 @@
      property alias audioDevicesButton: outputButton
  
 -    property string panel: ""
-+    property string panel: "lyrics"
++    property string panel: CacheData.mediaPanel
  
      readonly property var activePlayer: root.player.activePlayer
      readonly property bool playing: root.activePlayer?.playbackState === MprisPlaybackState.Playing
@@ -569,28 +571,35 @@
          case "volume":
              return 64;
          case "devices":
-@@ -76,7 +78,7 @@
+@@ -70,13 +72,14 @@
+ 
+     function togglePanel(panelId) {
+         root.panel = root.panel === panelId ? "" : panelId;
++        CacheData.set("mediaPanel", root.panel);
+     }
+ 
+     readonly property bool live: root.player.live
  
      onLiveChanged: {
          if (root.live)
 -            root.panel = "";
-+            root.panel = "lyrics";
++            root.panel = CacheData.mediaPanel;
      }
  
      Loader {
-@@ -145,6 +147,11 @@
-                     id: buttonRow
- 
+@@ -147,6 +150,11 @@
                      spacing: Theme.spacingXXS
-+
-+                    GroupButton {
+ 
+                     GroupButton {
 +                        panelId: "lyrics"
 +                        iconName: "lyrics"
 +                    }
- 
-                     GroupButton {
++
++                    GroupButton {
                          id: volumeButton
-@@ -361,7 +368,7 @@
+ 
+                         panelId: "volume"
+@@ -361,7 +369,7 @@
              }
              height: root.panelHeight
              radius: 20
@@ -599,7 +608,7 @@
              visible: root.panel !== ""
  
              Loader {
-@@ -371,6 +378,8 @@
+@@ -371,6 +379,8 @@
                  }
                  sourceComponent: {
                      switch (root.panel) {
@@ -608,20 +617,20 @@
                      case "volume":
                          return volumePanel;
                      case "devices":
-@@ -381,6 +390,14 @@
-                     return null;
-                 }
-             }
-+        }
-+    }
-+
+@@ -384,6 +394,14 @@
+         }
+     }
+ 
 +    Component {
 +        id: lyricsPanel
 +        MediaLyricsPanel {
 +            player: root.player
 +            enabledLyrics: root.panel === "lyrics"
-         }
-     }
++        }
++    }
++
+     Component {
+         id: volumePanel
  
 --- /dev/null
 +++ b/Modules/DankDash/lyrics-fade.frag
@@ -955,3 +964,37 @@
          }
      }
  
+--- a/Common/CacheData.qml
++++ b/Common/CacheData.qml
+@@ -24,10 +24,12 @@
+ 
+     readonly property var _pinKeys: ["brightnessDevicePins", "wifiNetworkPins", "bluetoothDevicePins", "audioInputDevicePins", "audioOutputDevicePins"]
+     readonly property var _historyKeys: ["browserUsageHistory", "filePickerUsageHistory"]
+-    readonly property var _dataKeys: ["wallpaperLastPath", "profileLastPath", "fileBrowserSettings"].concat(_pinKeys, _historyKeys)
++    readonly property var _dataKeys: ["wallpaperLastPath", "profileLastPath", "fileBrowserSettings", "mediaPanel", "mediaLyricsOpen"].concat(_pinKeys, _historyKeys)
+ 
+     property string wallpaperLastPath: ""
+     property string profileLastPath: ""
++    property string mediaPanel: "lyrics"
++    property bool mediaLyricsOpen: true
+ 
+     property var browserUsageHistory: ({})
+     property var filePickerUsageHistory: ({})
+@@ -171,6 +173,8 @@
+ 
+                 wallpaperLastPath = cache.wallpaperLastPath !== undefined ? cache.wallpaperLastPath : "";
+                 profileLastPath = cache.profileLastPath !== undefined ? cache.profileLastPath : "";
++                mediaPanel = ["", "lyrics", "volume", "devices", "players"].includes(cache.mediaPanel) ? cache.mediaPanel : "lyrics";
++                mediaLyricsOpen = cache.mediaLyricsOpen !== false;
+ 
+                 if (cache.fileBrowserSettings !== undefined) {
+                     fileBrowserSettings = cache.fileBrowserSettings;
+@@ -226,6 +230,8 @@
+         const data = {
+             "wallpaperLastPath": wallpaperLastPath,
+             "profileLastPath": profileLastPath,
++            "mediaPanel": mediaPanel,
++            "mediaLyricsOpen": mediaLyricsOpen,
+             "fileBrowserSettings": fileBrowserSettings,
+             "configVersion": cacheConfigVersion
+         };
