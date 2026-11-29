@@ -620,7 +620,7 @@
     {
       "source": ".local/share/dms-shell-custom/Modules/Lock/LockScreenContent.qml",
       "patch_group": "dms-lock",
-      "sha256": "a0fde29a6510448bd333c748595c483ea283b446902a9f0309c2c6e9bba9cd36"
+      "sha256": "126b5230279e4554ba963b702b03d40e373e86e721c705a79dca0491eeeee058"
     },
     {
       "source": ".local/share/dms-shell-custom/Modules/Lock/LockScreenDemo.qml",
@@ -783,6 +783,11 @@
       "source": ".local/bin/dms-player-spectrum",
       "destination": "desktop/bin/dms-player-spectrum",
       "sha256": "226065ece67899482dd08f845cb9bc887991a027b61a6e87c143c9f05084bfec"
+    },
+    {
+      "source": ".local/share/dms-shell-custom/Services/MprisController.qml",
+      "patch_group": "dms-media",
+      "sha256": "c1c745d76d2ab4d9a7268258e011144795979bf45d33bff99c3609a2d4e8d854"
     }
   ],
   "kopuz_source_commit": "8d2f9626e20f9d34dcf81e9e40dd16fc354dc774"

@@ -411,7 +411,7 @@
          passwordField.forceActiveFocus();
      }
  
-@@ -111,17 +301,32 @@
+@@ -111,12 +301,23 @@
      }
  
      Component.onCompleted: {
@@ -435,32 +435,35 @@
          lockerReadyArmed = true;
      }
  
-     Component.onDestruction: {
+@@ -124,6 +325,10 @@
          WeatherService.removeRef();
-+    }
-+
-+    Behavior on wallpaperBlur {
-+        NumberAnimation { duration: 320; easing.type: Easing.InOutCubic }
      }
  
++    Behavior on wallpaperBlur {
++        NumberAnimation { duration: 320; easing.type: Easing.InOutCubic }
++    }
++
      function sendLockerReadyOnce() {
-@@ -167,7 +372,15 @@
+         if (root.demoMode)
+             return;
+@@ -167,9 +372,17 @@
          enabled: target !== null
          function onSecureChanged() {
              root.maybeSend();
--        }
 +            if (root.hyprlandCustomLayout && root.sessionLock.secure)
 +                sceneRevealTimer.restart();
-+        }
-+    }
-+
+         }
+     }
+ 
 +    Timer {
 +        id: sceneRevealTimer
 +        interval: 70
 +        onTriggered: root.sceneReady = true
-     }
- 
++    }
++
      Connections {
+         target: root.Window.window
+         enabled: target !== null
 @@ -232,13 +445,13 @@
  
      Rectangle {
@@ -495,14 +498,10 @@
              blurMax: 32
              blurMultiplier: 1
          }
-@@ -287,6 +500,81 @@
-             NumberAnimation {
-                 duration: Theme.mediumDuration
-                 easing.type: Theme.standardEasing
-+            }
-+        }
-+    }
-+
+@@ -291,6 +504,81 @@
+         }
+     }
+ 
 +    Image {
 +        id: heldWallpaperFrame
 +        anchors.fill: parent
@@ -574,9 +573,13 @@
 +                    blur: root.wallpaperBlur
 +                    blurMax: 32
 +                }
-             }
-         }
-     }
++            }
++        }
++    }
++
+     Component {
+         id: plainWallpaperComp
+         Image {
 @@ -350,7 +638,7 @@
      Rectangle {
          anchors.fill: parent
@@ -673,7 +676,7 @@
              readonly property var notifications: NotificationService.groupedNotifications
              readonly property int totalCount: {
                  let count = 0;
-@@ -544,13 +889,18 @@
+@@ -544,14 +889,19 @@
                  return Object.values(groups).sort((a, b) => b.count - a.count);
              }
  
@@ -690,11 +693,12 @@
              visible: notificationMode > 0 && hasNotifications
 +            opacity: root.auxOpacity
              clip: true
-+
-+            Behavior on opacity { NumberAnimation { duration: root.unlocking ? 300 : 220 } }
  
++            Behavior on opacity { NumberAnimation { duration: root.unlocking ? 300 : 220 } }
++
              Behavior on height {
                  NumberAnimation {
+                     duration: Theme.mediumDuration
 @@ -807,47 +1157,158 @@
              }
          }
@@ -738,7 +742,8 @@
 +                columnSpacing: Theme.spacingL
 +                rowSpacing: Theme.spacingM
                  Layout.fillWidth: true
--
++                Layout.preferredWidth: root.hyprlandCustomLayout ? 380 : -1
+ 
 -                DankCircularImage {
 -                    Layout.preferredWidth: 60
 -                    Layout.preferredHeight: 60
@@ -750,8 +755,6 @@
 -                        return PortalService.profileImage;
 -                    }
 -                    fallbackIcon: "person"
-+                Layout.preferredWidth: root.hyprlandCustomLayout ? 380 : -1
-+
 +                Item {
 +                    Layout.preferredWidth: root.hyprlandCustomLayout ? 168 : 60
 +                    Layout.preferredHeight: root.hyprlandCustomLayout ? 168 : 60
@@ -799,14 +802,13 @@
                      id: passwordBox
  
                      property bool showPassword: false
--
++                    property real shakeOffset: 0
++                    property real animatedHeight: root.hyprlandCustomLayout ? (root.passwordPromptVisible ? 54 : 0) : 60
+ 
 -                    Layout.fillWidth: true
 -                    Layout.preferredHeight: 60
 -                    radius: Theme.cornerRadius
 -                    color: Theme.withAlpha(Theme.surfaceContainer, 0.9)
-+                    property real shakeOffset: 0
-+                    property real animatedHeight: root.hyprlandCustomLayout ? (root.passwordPromptVisible ? 54 : 0) : 60
-+
 +                    Behavior on animatedHeight {
 +                        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
 +                    }
@@ -972,11 +974,10 @@
  
                      StyledText {
                          id: placeholder
--
++                        visible: !root.hyprlandCustomLayout
+ 
 -                        anchors.left: lockIconContainer.right
 -                        anchors.leftMargin: Theme.spacingM
-+                        visible: !root.hyprlandCustomLayout
-+
 +                        anchors.left: root.hyprlandCustomLayout ? parent.left : lockIconContainer.right
 +                        anchors.leftMargin: root.hyprlandCustomLayout ? Theme.spacingM : Theme.spacingM
                          anchors.right: (revealButton.visible ? revealButton.left : (virtualKeyboardButton.visible ? virtualKeyboardButton.left : (securityKeyButton.visible ? securityKeyButton.left : (enterButton.visible ? enterButton.left : (loadingSpinner.visible ? loadingSpinner.left : parent.right)))))
@@ -987,21 +988,19 @@
                                  return "Authenticating...";
                              }
 -                            return "Password...";
--                        }
--                        color: root.unlocking ? Theme.primary : (pam.passwd.active ? Theme.primary : Theme.outline)
 +                            return root.hyprlandCustomLayout ? "Password" : "Password...";
-+                        }
+                         }
+-                        color: root.unlocking ? Theme.primary : (pam.passwd.active ? Theme.primary : Theme.outline)
 +                        color: root.hyprlandCustomLayout ? Theme.surfaceTextSecondary : (root.unlocking ? Theme.primary : (pam.passwd.active ? Theme.primary : Theme.outline))
                          font.pixelSize: Theme.fontSizeMedium
 +                        horizontalAlignment: root.hyprlandCustomLayout ? Text.AlignHCenter : Text.AlignLeft
                          opacity: (demoMode || root.passwordBuffer.length === 0) ? 1 : 0
  
                          Behavior on opacity {
-@@ -1237,6 +1711,41 @@
- 
+@@ -1238,6 +1712,41 @@
                          property real scrollX: 0
                          property real scrollY: 0
-+
+ 
 +                        function syncDots() {
 +                            const length = root.passwordBuffer.length;
 +                            while (passwordDotsModel.count < length)
@@ -1036,9 +1035,10 @@
 +                                passwordViewport.syncDots();
 +                            }
 +                        }
- 
++
                          function followCursor() {
                              const rect = passwordDisplay.cursorRectangle;
+                             const contentWidth = passwordDisplay.contentWidth + passwordCursor.width;
 @@ -1256,8 +1765,8 @@
                              return Math.max(viewSize - contentSize, Math.min(0, offset));
                          }
@@ -1207,6 +1207,15 @@
                  anchors.verticalCenter: parent.verticalCenter
  
                  Item {
+@@ -1773,7 +2325,7 @@
+                             enabled: MprisController.activePlayer
+                             hoverEnabled: enabled
+                             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+-                            onClicked: MprisController.activePlayer?.togglePlaying()
++                            onClicked: MprisController.togglePlaying()
+                         }
+                     }
+ 
 @@ -1810,12 +2362,12 @@
                  height: 24
                  color: Qt.rgba(255, 255, 255, 0.2)
@@ -1231,13 +1240,43 @@
              }
  
              Row {
-@@ -2033,17 +2585,270 @@
+@@ -1910,6 +2462,26 @@
+                     color: AudioService.sinkSilent ? Qt.rgba(255, 255, 255, 0.5) : "white"
+                     anchors.verticalCenter: parent.verticalCenter
+                     visible: AudioService.sink && AudioService.sink.audio
++
++                    // Wheel adjusts the output volume, click toggles mute.
++                    MouseArea {
++                        property real wheelAccumulator: 0
++                        anchors.fill: parent
++                        anchors.margins: -8
++                        enabled: !demoMode
++                        cursorShape: Qt.PointingHandCursor
++                        onClicked: AudioService.toggleMute()
++                        onWheel: wheel => {
++                            if (!AudioService.sink?.audio)
++                                return;
++                            wheelAccumulator += wheel.angleDelta.y;
++                            const steps = Math.trunc(wheelAccumulator / 120);
++                            if (steps === 0)
++                                return;
++                            wheelAccumulator -= steps * 120;
++                            AudioService.adjustDefaultSinkVolume(AudioService.wheelVolumeStep * Math.abs(steps), steps > 0 ? 1 : -1);
++                        }
++                    }
+                 }
+             }
+ 
+@@ -2033,17 +2605,270 @@
              }
          }
  
+-        DankActionButton {
+-            anchors.bottom: parent.bottom
 +        StyledText {
 +            visible: root.hyprlandCustomLayout
-+            anchors.left: parent.left
+             anchors.left: parent.left
+-            anchors.margins: Theme.spacingXL
 +            anchors.bottom: parent.bottom
 +            anchors.leftMargin: 42
 +            anchors.bottomMargin: 42
@@ -1349,7 +1388,7 @@
 +                        MouseArea {
 +                            anchors.fill: parent
 +                            cursorShape: Qt.PointingHandCursor
-+                            onClicked: MprisController.activePlayer?.togglePlaying()
++                            onClicked: MprisController.togglePlaying()
 +                        }
 +                    }
 +                    Item {
@@ -1466,10 +1505,7 @@
 +            }
 +        }
 +
-         DankActionButton {
--            anchors.bottom: parent.bottom
--            anchors.left: parent.left
--            anchors.margins: Theme.spacingXL
++        DankActionButton {
 +            id: powerButton
 +            anchors.bottom: root.hyprlandCustomLayout ? undefined : parent.bottom
 +            anchors.left: root.hyprlandCustomLayout ? undefined : parent.left
@@ -1508,7 +1544,7 @@
                  } else {
                      powerMenu.show();
                  }
-@@ -2060,10 +2865,17 @@
+@@ -2060,10 +2885,17 @@
          target: root.pam
  
          function onUnlockRequested() {
@@ -1528,7 +1564,7 @@
          }
  
          function onStateChanged() {
-@@ -2073,6 +2885,11 @@
+@@ -2073,6 +2905,11 @@
              root.unlocking = false;
              placeholderDelay.restart();
              passwordField.clear();
@@ -1540,7 +1576,7 @@
          }
  
          function onU2fPendingChanged() {
-@@ -2084,7 +2901,7 @@
+@@ -2084,7 +2921,7 @@
          }
  
          function onUnlockInProgressChanged() {
@@ -1549,12 +1585,10 @@
                  root.unlocking = false;
          }
      }
-@@ -2094,6 +2911,30 @@
- 
-         interval: 4000
+@@ -2096,6 +2933,30 @@
          onTriggered: root.pamState = ""
-+    }
-+
+     }
+ 
 +    Timer {
 +        id: failureGlowTimer
 +        interval: 1000
@@ -1577,10 +1611,12 @@
 +            passwordField.clear();
 +            root.unlockRequested();
 +        }
-     }
- 
++    }
++
      MouseArea {
-@@ -2106,8 +2947,9 @@
+         anchors.fill: parent
+         enabled: demoMode
+@@ -2106,8 +2967,9 @@
          id: powerMenu
          showLogout: true
          onClosed: {

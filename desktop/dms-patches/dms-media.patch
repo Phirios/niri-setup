@@ -998,3 +998,36 @@
              "fileBrowserSettings": fileBrowserSettings,
              "configVersion": cacheConfigVersion
          };
+--- a/Services/MprisController.qml
++++ b/Services/MprisController.qml
+@@ -10,7 +10,9 @@
+     id: root
+ 
+     readonly property list<MprisPlayer> availablePlayers: {
+-        const players = Mpris.players.values;
++        // playerctld is a proxy that mirrors the last-active player and forwards controls to it,
++        // so it can shadow the real player (e.g. Sufle) and swallow play/pause.
++        const players = Mpris.players.values.filter(p => !String(p.dbusName || "").endsWith(".playerctld"));
+         const excluded = SettingsData.mediaExcludePlayers || [];
+         if (excluded.length === 0)
+             return players;
+@@ -360,4 +362,19 @@
+         if (player?.canGoNext)
+             player.next();
+     }
++
++    // Some players (Sufle) never signal CanPause/CanPlay changes, so Quickshell keeps a stale
++    // false and refuses to toggle. Fall back to calling PlayPause over D-Bus directly.
++    function togglePlaying(): void {
++        const player = activePlayer;
++        if (!player)
++            return;
++        const playing = player.playbackState === MprisPlaybackState.Playing;
++        if (playing ? player.canPause : player.canPlay) {
++            player.togglePlaying();
++            return;
++        }
++        if (player.dbusName)
++            Quickshell.execDetached(["dbus-send", "--session", "--type=method_call", "--dest=" + player.dbusName, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player.PlayPause"]);
++    }
+ }
