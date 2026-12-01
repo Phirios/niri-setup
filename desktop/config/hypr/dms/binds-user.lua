@@ -12,6 +12,7 @@ hl.bind("CTRL + ALT + RETURN", hl.dsp.window.fullscreen(), { description = "Togg
 hl.bind("CTRL + SUPER + RETURN", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), { description = "Toggle maximize" })
 hl.bind("SUPER + SHIFT + M", hl.dsp.exit(), { description = "Exit Hyprland" })
 hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("ghostty"), { description = "Open Ghostty" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd('gtk-launch "$(xdg-settings get default-web-browser)"'), { description = "Open default browser" })
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), { description = "Toggle Spotlight" })
 hl.bind("SUPER + SHIFT + slash", hl.dsp.exec_cmd("dms ipc call keybinds toggle hyprland"), { description = "Show shortcuts" })
 hl.bind("SUPER + Print", hl.dsp.exec_cmd('grim "$HOME/Pictures/Screenshots/hypr-$(date +\'%Y%m%d-%H%M%S\').png"'), { description = "Save screenshot" })
